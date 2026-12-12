@@ -99,7 +99,7 @@ export function portal(model, directory) {
     try {
       const url = new URL(request.url, 'http://localhost');
       if (request.method === 'POST') {
-        const operation = url.pathname.match(/^\/api\/actions\/([a-z]+)$/u);
+        const operation = url.pathname.match(/^\/api\/actions\/([a-z-]+)$/u);
         must(operation, 'missing', '没有这个办理地址', 404);
         const input = await payload(request);
         const result = model.submit(operation[1], request.headers['x-operation'], input);

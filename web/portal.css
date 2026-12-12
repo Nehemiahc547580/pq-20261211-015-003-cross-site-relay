@@ -26,7 +26,16 @@ select,input {width: 100%; min-width: 0; padding: .35rem; border: 1px solid #5b7
 .timeline {list-style: none; padding: 0;}
 .timeline li {border-top: 1px solid var(--line); padding-block: .5rem;}
 code {overflow-wrap: anywhere;}
+.relay-stack {display: grid; gap: .6rem; margin-top: .6rem;}
+.relay-stack .panel {margin-top: 0;}
+[data-relay-card] {border-color: #7fadb9; background: #f2fafb;}
+[data-relay-entry] {border-style: dashed;}
+[data-relay-rule] {font-size: .92rem;}
+[data-relay-slot-state] {display: block;}
 @media (max-width: 640px) {
   .grid {grid-template-columns: 1fr;}
   .banner {padding-block: 1.25rem;}
+  .wrap {padding-inline: .75rem;}
+  .panel {padding: .75rem;}
+  button {min-height: 2.75rem;}
 }

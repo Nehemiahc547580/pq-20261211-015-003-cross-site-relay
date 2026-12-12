@@ -1,6 +1,6 @@
 import {slots, span, time} from './timetable.js';
 import {must, minute, slot, station} from './availability.js';
-import {observed} from '../reservations/ticket.js';
+import {observed, relayStateOf} from '../reservations/ticket.js';
 
 const states = ['booked', 'queued', 'called', 'served', 'cancelled', 'expired'];
 const label = {booked: '未签到', queued: '等候', called: '正在受理', served: '已办结',
@@ -12,7 +12,12 @@ export function register(location, tickets, now) {
   station(location);
   return slots.filter(window => window.station === location).map(window => {
     const tally = Object.fromEntries(states.map(field => [field, 0]));
-    for (const ticket of tickets) if (ticket.slot === window.id) tally[observed(ticket, now)]++;
+    for (const ticket of tickets) {
+      if (ticket.slot === window.id) tally[observed(ticket, now)]++;
+      for (const relay of ticket.relays ?? []) {
+        if (relay.slot === window.id) tally[relayStateOf(relay, now)]++;
+      }
+    }
     return {
       id: window.id, label: span(window), start: window.start, end: window.end, capacity: window.limit,
       isOpen: window.start > now, ...tally,
@@ -34,7 +39,10 @@ export function brief(place, target, tickets, now, from, through) {
   const lower = from === null ? 0 : minute(from, '开始');
   const upper = through === null ? now : minute(through, '结束');
   must(lower <= upper && upper <= now, 'invalid_scope', '请选择已经经过的有效办理时间范围', 422);
-  const actions = tickets.flatMap(ticket => ticket.events.flatMap(step => event(ticket, step)));
+  const actions = tickets.flatMap(ticket => [
+    ...ticket.events.flatMap(step => event(ticket, step)),
+    ...(ticket.relays ?? []).flatMap(relay => relay.events.flatMap(step => event(ticket, step))),
+  ]);
   const events = actions.filter(step => step.slot === slotInfo.id && step.at >= lower && step.at <= upper)
     .sort((a, b) => a.at - b.at);
   const tally = Object.fromEntries(Object.keys(kinds).map(kind => [kind, 0]));

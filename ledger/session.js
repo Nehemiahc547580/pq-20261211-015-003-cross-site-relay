@@ -3,9 +3,10 @@ import {initialTime} from '../station/timetable.js';
 import {board, minute, must, showOptions} from '../station/availability.js';
 import {booking, change, history, present, tracking} from '../reservations/ticket.js';
 import {enter, queue} from '../reservations/door.js';
+import {appendRelay, changeRelay, enterRelay} from '../reservations/relay.js';
 import {register, brief} from '../station/report.js';
 import {alternatives} from '../station/suggest.js';
-import {arrival, printable} from '../reservations/pass.js';
+import {arrival, printable, relayArrival} from '../reservations/pass.js';
 
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
@@ -41,7 +42,8 @@ export function visits(path) {
     return parse(row);
   }
 
-  function submit(command, id, input) {
+  function submit(rawCommand, id, input) {
+    const command = rawCommand.replace(/-/gu, '');
     must(typeof id === 'string' && /^[a-zA-Z0-9-]{8,90}$/u.test(id), 'request_key',
       '请提供本次办理编号', 400);
     const intent = JSON.stringify(canonical({command, input}));
@@ -61,12 +63,28 @@ export function visits(path) {
         moveClock.run(next);
       } else {
         const all = tickets();
+        const relayMarked = input && typeof input === 'object' &&
+          (input.leg === 'relay' || input.segment === 'relay' || Object.hasOwn(input, 'relayId'));
         let record;
         if (command === 'book') record = booking(input, all, active);
-        else if (command === 'move' || command === 'cancel') record = change(ticket(input.key), command, input, all, active);
-        else {
+        else if (command === 'relay' || command === 'transfer') record = appendRelay(ticket(input.key), input, all, active);
+        else if (command === 'relaymove' || command === 'relaychange') {
+          record = changeRelay(ticket(input.key), 'relaymove', input, all, active);
+        } else if (command === 'relaycancel') {
+          record = changeRelay(ticket(input.key), 'relaycancel', input, all, active);
+        } else if (command === 'relayarrive' || command === 'relaycall' || command === 'relayfinish') {
+          const operation = command.slice(5);
+          record = enterRelay(ticket(input.key), operation, {...input, leg: 'relay'}, all, active);
+        } else if (command === 'move' || command === 'cancel') {
+          if (relayMarked) record = changeRelay(ticket(input.key),
+            command === 'cancel' ? 'relaycancel' : 'relaymove', input, all, active);
+          else record = change(ticket(input.key), command, input, all, active);
+        } else {
           must(['arrive', 'call', 'finish'].includes(command), 'missing_action', '没有这样的操作', 404);
-          record = enter(ticket(input.key), command, input, all, active);
+          const current = ticket(input.key);
+          record = relayMarked
+            ? enterRelay(current, command, {...input, leg: 'relay'}, all, active)
+            : enter(current, command, input, all, active);
         }
         append.run(record.key, JSON.stringify(record));
         page = present(record, active);
@@ -92,12 +110,19 @@ export function visits(path) {
     brief: (id, target, from, through) => brief(id, target, tickets(), now(), from, through),
     alternatives: request => alternatives(tickets(), now(), request),
     arrival: key => {
-      const record = present(ticket(key), now());
-      return {ticket: record, arrival: arrival(record, queue(record.place.id, tickets(), record.now))};
+      const record = ticket(key);
+      const view = present(record, now());
+      const firstQueue = queue(view.place.id, tickets(), view.now);
+      const payload = {ticket: view, arrival: arrival(view, firstQueue)};
+      if (view.relay) {
+        const relayQueue = queue(view.relay.place.id, tickets(), view.now);
+        payload.relayArrival = relayArrival(view.relay, relayQueue, view.state);
+      }
+      return payload;
     },
     printable: key => {
       const record = ticket(key);
-      return printable(present(record, now()), history(record));
+      return printable(present(record, now()), record);
     },
     close: () => db.close(),
   };

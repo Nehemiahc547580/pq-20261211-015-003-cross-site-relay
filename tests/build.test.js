@@ -13,6 +13,7 @@ test('both release builds ship the identical HTML and all deferred modules are i
   const manifest = await bundle(folder);
   const demand = budget(manifest);
   assert.ok(demand.split.bytes < demand.single.bytes * .7);
+  assert.ok(demand.split.bytes <= 10500, '拆包首屏脚本不得高于 10,500 字节');
   assert.ok(demand.split.gzip < demand.single.gzip);
   const {fetchAt} = await web(t, join(folder, 'split'));
   const shell = await fetchAt('/');

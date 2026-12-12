@@ -88,12 +88,36 @@ async function calendar(place, pass, initial) {
   }
 }
 
+async function relayPlan(current) {
+  const signal = screenFor();
+  const work = el('div', {});
+  region.replaceChildren(work);
+  try {
+    const kit = await import('./relay.js');
+    if (signal.aborted) return;
+    kit.plan(work, {
+      ticket: current, sites: start.sites, signal,
+      submit: (action, input, reload) => send(signal, action, input,
+        output => ticket(output.ticket.key),
+        async error => {
+          if (['closed', 'full', 'role', 'transfer_gap', 'relay_same_station', 'relay_exists']
+            .includes(error.code)) await reload?.();
+          if (error.code === 'old_ticket') await ticket(current.key);
+        }),
+      back: () => ticket(current.key),
+    });
+  } catch (error) {
+    if (!signal.aborted) work.textContent = error.message;
+  }
+}
+
 async function ticket(key) {
   const signal = screenFor();
   try {
     const [{passView}, status] = await Promise.all([import('./ticket.js'), call('ticket/' + key, {signal})]);
     if (signal.aborted) return;
     passView(region, status, {move: current => calendar(current.place, current), refresh: ticket, history,
+      relayPlan: current => relayPlan(current),
       send: (action, input) => send(signal, action, input, output => ticket(output.ticket.key),
         onError => onError.code === 'old_ticket' && ticket(key))});
   } catch (error) {

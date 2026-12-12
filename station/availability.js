@@ -35,8 +35,17 @@ export function minute(value, label = '时刻') {
   return value;
 }
 
+export function legSlots(bookings) {
+  const rows = [];
+  for (const ticket of bookings) {
+    rows.push({slot: ticket.slot, stage: ticket.stage});
+    for (const relay of ticket.relays ?? []) rows.push({slot: relay.slot, stage: relay.stage});
+  }
+  return rows;
+}
+
 export function quote(spec, bookings, now, role) {
-  const taken = bookings.filter(item => item.slot === spec.id &&
+  const taken = legSlots(bookings).filter(item => item.slot === spec.id &&
     !['cancelled', 'expired'].includes(item.stage) && !(item.stage === 'booked' && now > spec.end)).length;
   const reasons = spec.start <= now ? 'closed' : !spec.group.includes(role) ? 'role' :
     taken >= spec.limit ? 'full' : null;

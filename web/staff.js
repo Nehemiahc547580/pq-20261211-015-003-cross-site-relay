@@ -6,11 +6,14 @@ const groups = [
 ];
 
 function line(row, site, send, command, disabled) {
-  const entry = el('li', {}, h(3, '排队号 ' + row.number), p(row.label + ' · ' + row.slot));
+  const relayTag = row.leg === 'relay' ? ' · 接力段' : '';
+  const entry = el('li', {}, h(3, '排队号 ' + row.number + relayTag),
+    p(row.label + ' · ' + (row.leg === 'relay' ? '接力班次 ' : '') + row.slot));
   if (command) {
     entry.append(group(button(command === 'call' ? '叫号' : '确认办结', () => send(command, {
       station: site, key: row.key, revision: row.revision,
-    }), {disabled, ['data-' + command]: row.number})));
+      ...(row.leg === 'relay' ? {leg: 'relay', relayId: row.segmentId} : {}),
+    }), {disabled, ['data-' + command]: row.number, 'data-leg': row.leg ?? 'first'})));
   }
   return entry;
 }
